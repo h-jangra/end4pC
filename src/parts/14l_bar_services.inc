@@ -9,7 +9,9 @@ std::string g_aiScript;
 
 std::string aiRun(bool readResets, bool refreshCodex) {
     std::string out;
-    FILE* p = popen(("python3 '" + g_aiScript + "'" + (readResets ? " --reset-credits" : "") + (refreshCodex ? " --refresh-codex" : "") + " 2>/dev/null").c_str(), "r");
+    std::string quoted;
+    for (const char c : g_aiScript) quoted += c == '\'' ? "'\\''" : std::string(1, c);
+    FILE* p = popen(("python3 '" + quoted + "'" + (readResets ? " --reset-credits" : "") + (refreshCodex ? " --refresh-codex" : "") + " 2>/dev/null").c_str(), "r");
     if (!p) return out;
     char buf[1024];
     size_t n;

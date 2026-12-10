@@ -1,5 +1,6 @@
 #include <condition_variable>
 #include "icontheme.h"
+#include "jsonmini.h"
 #include <cairo/cairo.h>
 #include "i18n.h"
 #include <future>
@@ -297,6 +298,8 @@ int runUpdate(int argc, char** argv) {
 
 int main(int argc, char** argv) {
     mallopt(M_ARENA_MAX, 1);
+    mallopt(M_TRIM_THRESHOLD, 64 * 1024);
+    std::srand(static_cast<unsigned>(std::time(nullptr) ^ (getpid() << 16)));
     signal(SIGPIPE, SIG_IGN);
     if (argc > 1) {
         const std::string first = argv[1];
@@ -370,7 +373,7 @@ int main(int argc, char** argv) {
     updateClock(app);
     barModulesSync(app);
     updateBattery(app);
-    ccRunScript("night-apply");
+    ccNightApply();
     readPeripherals(app);
     loadColors(app);
     app.wallpaper = currentWallpaper();
@@ -403,6 +406,7 @@ int main(int argc, char** argv) {
     app.ready = true;
     if (wmKind() == Wm::Hyprland) ovRecoverGaps();  // (the shell may have ended with the overview open: its gaps go back)
     app.conflictCheckAt = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    notifsLoad(app);
     startNotifications(app);
     startPolkit(app);
     {  // the apps of Tools > Autostart: once per login, not each time the shell restarts (scripts/autostart.py waits for each app's window)
@@ -719,7 +723,7 @@ int main(int argc, char** argv) {
         if (app.trayDirty) timeoutMs = timeoutMs < 0 ? 300 : std::min(timeoutMs, 300);
         if (app.cc.open()) {
             ControlCenter& C = app.cc;
-            if (before >= C.nextPoll) { ccRunScript("status"); C.nextPoll = before + std::chrono::seconds(5); }
+            if (before >= C.nextPoll) { ccRunScript("status"); C.nextPoll = before + std::chrono::seconds(12); }
             ccReadStatus(app);
             ccRadioTick(app, before, timeoutMs);
             if (C.configured && ccSignature(app) != C.signature) drawControlCenter(app);
@@ -842,7 +846,7 @@ int main(int argc, char** argv) {
                 videoPauseSync(app, false);
                 timeZoneSync(app);
                 const bool clk = updateClock(app);
-                ccRunScript("night-apply");
+                ccNightApply();
                 if (clk || bat) drawAll(app);
                 if (audioFd < 0) { audioFd = startAudioWatcher(); fds[6].fd = audioFd; }  // (a pulse server that starts later is picked up within the minute; if it is still absent the EOF branch above closes the fd again at once)
             }

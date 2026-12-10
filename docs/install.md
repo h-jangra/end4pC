@@ -166,4 +166,6 @@ end4pC run                          # detached; does nothing if it is already ru
 end4pC restart                      # or SUPER + R, works even if the shell is stuck
 ```
 
+The compositor autostarts run `scripts/watchdog.sh` instead of the binary: it restarts the shell after a crash (a dead shell also means no bar, notifications or polkit prompts), but not after `end4pC quit`. Gives up after 5 crashes in a minute. Installed builds use `meson setup build -Dbuildtype=release -Db_lto=true` (the installer and `end4pC update` pass both); a hand build keeps the default debug-optimised type unless you pass them.
+
 Open Settings from the bar's gear, with `SUPER + Escape`, or `end4pC settings`.

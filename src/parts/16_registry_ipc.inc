@@ -169,6 +169,7 @@ int unixAddr(sockaddr_un& a, const std::string& path) {
 }
 
 int listenSocket(const std::string& path) {
+    if (path.compare(0, 5, "/tmp/") == 0) return -1;  // no control socket in a world-readable place
     sockaddr_un a;
     if (unixAddr(a, path) < 0) return -1;
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
@@ -178,6 +179,7 @@ int listenSocket(const std::string& path) {
         close(fd);
         return -1;
     }
+    chmod(path.c_str(), 0600);  // only this user may talk to the shell (the runtime dir is not always 0700)
     return fd;
 }
 
@@ -185,6 +187,11 @@ constexpr size_t kIpcRequestMax = 8192;
 void handleClient(App& app, int listenFd) {
     int c = accept4(listenFd, nullptr, nullptr, SOCK_CLOEXEC);
     if (c < 0) return;
+    {   // the socket carries full shell control (set/lock/quit/launch): only our own uid may use it
+        ucred cred{};
+        socklen_t clen = sizeof cred;
+        if (getsockopt(c, SOL_SOCKET, SO_PEERCRED, &cred, &clen) == 0 && cred.uid != geteuid()) { close(c); return; }
+    }
     timeval tv{0, 200000};
     setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     char buf[kIpcRequestMax + 1];

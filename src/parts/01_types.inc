@@ -89,6 +89,7 @@ struct Bar {
     uint32_t width = 0;
     uint32_t height = kBarHeight;
     wl_buffer* buffer = nullptr;
+    hidpi::PopupRender rendering;  // reused SHM frame slots for the bar's own redraws (like the popups)
     wl_surface* wpSurface = nullptr;
     hidpi::SurfaceScale wpScale;
     zwlr_layer_surface_v1* wpLayer = nullptr;
@@ -434,6 +435,7 @@ struct Config {
     int batteryLow = 20;
     int batteryCritical = 5;
     int batteryNotify = 1;
+    int batterySaver = 1;  // at batteryLow on battery power: switch the power profile to power-saver (and back on charge)
     int resCpu = 1;
     int resRam = 1;
     int resTemp = 0;
@@ -894,8 +896,9 @@ struct Selector {
     bool kbFocus = false;
     std::vector<Rect> chipRects;
     std::map<std::string, cairo_surface_t*> thumbs;
+    std::vector<std::string> thumbLru;  // thumbs in least-recently-used order (95% of the selector's memory when open)
     std::set<std::string> requested;
-    std::vector<std::pair<std::string, std::string>> jobs;
+    std::deque<std::pair<std::string, std::string>> jobs;
     int inflight = 0;
     double modeT = 1, modeTarget = 1;
     TabAnim navAnim;
