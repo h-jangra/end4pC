@@ -855,7 +855,7 @@ void ovGoTo(App& app, int id) {
     O.sel = id;
     ovBoostCaptures(O);
     O.switchedAt = std::chrono::steady_clock::now();
-    focusWorkspace(id);
+    focusWorkspace(app, id);
     ovEnsureVisible(app);
     O.dirty = true;
 }

@@ -154,8 +154,8 @@ void barModulesSync(App& app) {
     measureBarModules(app);
 }
 
-bool kbdRead(App& app) {
-    const std::string out = wmKeyboardsTsv();
+bool kbdRead(App& app, const std::string& layoutName = "") {  // layoutName: MangoWC's name from a watch line, so no `mmsg` round trip is needed
+    const std::string out = layoutName.empty() ? wmKeyboardsTsv() : wmKeyboardsTsvFromName(layoutName);
     std::vector<std::string> f;
     {
         std::string line = out.substr(0, out.find('\n'));

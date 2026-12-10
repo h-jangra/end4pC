@@ -1889,6 +1889,7 @@ struct App {
     int workspace = 1;  // fed by Hyprland socket2
     std::set<int> occupied;
     int wsCount = 0;
+    int tagNum = 0;  // the compositor's own workspace count (MangoWC's tag_num): the bar shows at most cfg.workspaces of them
     // The workspace each screen (connector) has in use. The focused one is in `workspace`; this keeps the others right when the
     // bar of a screen that is not in focus draws its workspaces.
     wsmon::MonitorWorkspaces monitorWorkspaces;
@@ -2006,6 +2007,7 @@ struct App {
     IslandCard ic;
     bool onIsland = false;
     int screenH = 0;
+    int refreshHz = 0;  // fastest panel's rate (wl_output modes): animation ticks aim at it, not at a flat 16 ms
     DesktopMenu dmenu;
     bool onDmenu = false;
     Todo todo;
@@ -2115,7 +2117,7 @@ constexpr int kNetSpeedH = 32;
 constexpr int kNotifW = 26;
 constexpr int kNotifCountW = 20;
 
-void focusWorkspace(int id);
+void focusWorkspace(App& app, int id);
 void updateCursor(App& app);
 void toggleSelector(App& app, const std::string& connector = {});
 void openCapture(App& app, bool record = false, int autoAct = 0);

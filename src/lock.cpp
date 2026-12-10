@@ -704,6 +704,7 @@ struct App {
     bool entryShown = false, firstFrame = false;  // entryShown: the first frame of coming in was painted (its clock starts there)
     std::chrono::steady_clock::time_point animStart;
     double animSpeed = 1.0, shapeStart = 0;
+    int refreshHz = 0;  // fastest panel's rate (wl_output modes): the lock animation ticks aim at it, not at a flat 30 ms
     std::string shapeName = "Cookie7Sided", baseRole;  // baseRole: the color outside the shape when the wallpaper is centered
 } g;
 
@@ -1730,7 +1731,9 @@ const wl_seat_listener kSeatListener = {onSeatCaps, onSeatName};
 
 const wl_output_listener kLockOutputListener = {
     [](void*, wl_output*, int32_t, int32_t, int32_t, int32_t, int32_t, const char*, const char*, int32_t) {},
-    [](void*, wl_output*, uint32_t, int32_t, int32_t, int32_t) {},
+    [](void*, wl_output*, uint32_t flags, int32_t, int32_t, int32_t refresh) {
+        if ((flags & WL_OUTPUT_MODE_CURRENT) && refresh > 0) g.refreshHz = std::max(g.refreshHz, (refresh + 500) / 1000);
+    },
     [](void*, wl_output*) {},
     [](void*, wl_output*, int32_t) {},
     [](void* data, wl_output*, const char* name) {
@@ -2143,7 +2146,7 @@ int main(int argc, char** argv) {
         std::vector<pollfd> fds = {{wl_display_get_fd(g.display), POLLIN, 0}, {g_wake[0], POLLIN, 0}};
         for (const auto& [key, f] : g_feeds) if (f.fd >= 0) fds.push_back({f.fd, POLLIN, 0});
         const bool playerMoving = playerPlaying() || playerSliding();
-        if (poll(fds.data(), fds.size(), g.animPhase != App::AnimIdle ? 30 : playerMoving ? 66 : 1000) < 0 && errno != EINTR) { wl_display_cancel_read(g.display); break; }
+        if (poll(fds.data(), fds.size(), g.animPhase != App::AnimIdle ? (g.refreshHz > 30 ? std::max(1, 1000 / g.refreshHz) : 30) : playerMoving ? 66 : 1000) < 0 && errno != EINTR) { wl_display_cancel_read(g.display); break; }
         if (fds[0].revents & POLLIN) wl_display_read_events(g.display);
         else wl_display_cancel_read(g.display);
         wl_display_dispatch_pending(g.display);
