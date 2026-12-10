@@ -817,6 +817,7 @@ struct App {
     int cursorShape = -1;
 
     bool running = true, configured = false, dirty = true;
+    int refreshHz = 0;  // fastest panel's rate (wl_output modes): animation ticks aim at it, not at a flat 16 ms
     int width = kDefaultW, height = kDefaultH;
 
     std::map<std::string, Color> colors;
@@ -5973,6 +5974,17 @@ void onSeatCaps(void*, wl_seat* seat, uint32_t caps) {
 void onSeatName(void*, wl_seat*, const char*) {}
 const wl_seat_listener kSeatListener = {onSeatCaps, onSeatName};
 
+const wl_output_listener kSettingsOutputListener = {
+    [](void*, wl_output*, int32_t, int32_t, int32_t, int32_t, int32_t, const char*, const char*, int32_t) {},
+    [](void*, wl_output*, uint32_t flags, int32_t, int32_t, int32_t refresh) {
+        if ((flags & WL_OUTPUT_MODE_CURRENT) && refresh > 0) g.refreshHz = std::max(g.refreshHz, (refresh + 500) / 1000);
+    },
+    [](void*, wl_output*) {},
+    [](void*, wl_output*, int32_t) {},
+    [](void*, wl_output*, const char*) {},
+    [](void*, wl_output*, const char*) {},
+};
+
 void onGlobal(void*, wl_registry* reg, uint32_t name, const char* iface, uint32_t version) {
     if (!std::strcmp(iface, wl_compositor_interface.name)) g.compositor = static_cast<wl_compositor*>(wl_registry_bind(reg, name, &wl_compositor_interface, std::min(version, 4u)));
     else if (!std::strcmp(iface, wl_shm_interface.name)) g.shm = static_cast<wl_shm*>(wl_registry_bind(reg, name, &wl_shm_interface, 1));
@@ -5989,6 +6001,7 @@ void onGlobal(void*, wl_registry* reg, uint32_t name, const char* iface, uint32_
     } else if (!std::strcmp(iface, wl_output_interface.name)) {
         g_screenGlobals.push_back(name);
         g_screensChanged = true;
+        wl_output_add_listener(static_cast<wl_output*>(wl_registry_bind(reg, name, &wl_output_interface, 1)), &kSettingsOutputListener, nullptr);
     } else if (!std::strcmp(iface, wp_cursor_shape_manager_v1_interface.name))
         g.cursorMgr = static_cast<wp_cursor_shape_manager_v1*>(wl_registry_bind(reg, name, &wp_cursor_shape_manager_v1_interface, 1));
 }
@@ -6069,7 +6082,7 @@ int main() {
 
         const auto before = Clock::now();
         int timeout = 1000;
-        if (g.animT < 1 || g.dragHit >= 0 || g_bubbleMoving || g_springsMoving || searchFlashing() || g.secAnim.moving() || g.sideAnim.moving() || g.pillA != g.pillTarget || g.selDrag || g_scrollEl.over != 0 || g_searchEl.over != 0 || (!g_splitOpen.empty() && g_splitT < 1)) timeout = 16;
+        if (g.animT < 1 || g.dragHit >= 0 || g_bubbleMoving || g_springsMoving || searchFlashing() || g.secAnim.moving() || g.sideAnim.moving() || g.pillA != g.pillTarget || g.selDrag || g_scrollEl.over != 0 || g_searchEl.over != 0 || (!g_splitOpen.empty() && g_splitT < 1)) timeout = g.refreshHz > 16 ? std::max(1, 1000 / g.refreshHz) : 16;  // at the panel's own rate, not a flat 16 ms between vsyncs
         else if (g.focusRow >= 0 || g.searchOpen || g.createPid > 0 || g.updChecking || collagePickBusy()) timeout = 200;
         if (g.repeatKey) timeout = std::min<long>(timeout, std::max<long>(1, std::chrono::duration_cast<std::chrono::milliseconds>(g.repeatAt - before).count()));
 
