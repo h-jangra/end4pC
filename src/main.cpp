@@ -239,7 +239,7 @@ void printUsage() {
         "  part3d                           the disk manager (a new window, floating in the middle; also makes bootable USB drives from an ISO)\n"
         "  view3r [file.pdf]                the PDF viewer (a new window, with the document open if given)\n"
         "  vid3os [video]                   the video player (a new window, playing the video if given)\n"
-        "  softwar3                         the software store: Flatpak, pacman and the AUR (a new window)\n"
+        "  softwar3                         the software store: Flatpak, pacman, XBPS and the AUR (a new window)\n"
         "  osd volume | osd brightness      show the on-screen display\n"
         "\n"
         "Desktop widgets:\n"

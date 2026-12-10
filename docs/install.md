@@ -77,6 +77,15 @@ meson setup build
 ninja -C build
 ```
 
+Or with the Makefile at the repository root (release+LTO build, links `end4pC` into `~/.local/bin`, adds the menu entries; it does not install packages, dotfiles or compositor configs — the installer above does that):
+
+```bash
+make install                    # all programs
+make install APPS=play3r,fil3s  # only those (APPS=none for none of them)
+make uninstall                  # remove the command and menu entries
+make clean                      # remove build/
+```
+
 Binaries produced in `build/`:
 
 | Binary | What it is |
