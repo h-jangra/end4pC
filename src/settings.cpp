@@ -1,5 +1,6 @@
 #include <cairo.h>
 #include "i18n.h"
+#include "jsonmini.h"
 #include "identity.h"
 #include "hotcorners.h"
 #include "oled.h"
@@ -148,22 +149,7 @@ std::string ipc(const std::string& cmd) {
 }
 
 bool jsonValue(const std::string& text, const std::string& key, std::string& out) {
-    const size_t k = text.find("\"" + key + "\"");
-    if (k == std::string::npos) return false;
-    const size_t colon = text.find(':', k);
-    if (colon == std::string::npos) return false;
-    size_t i = colon + 1;
-    while (i < text.size() && (text[i] == ' ' || text[i] == '\n')) i++;
-    if (i < text.size() && text[i] == '"') {
-        const size_t e = text.find('"', i + 1);
-        if (e == std::string::npos) return false;
-        out = text.substr(i + 1, e - i - 1);
-        return true;
-    }
-    size_t e = i;
-    while (e < text.size() && (std::isdigit(static_cast<unsigned char>(text[e])) || text[e] == '-')) e++;
-    out = text.substr(i, e - i);
-    return true;
+    return jsonmini::field(text, key.c_str(), out);
 }
 bool jsonValueIs(const std::string& t, const char* key, const char* want) {
     std::string v;
@@ -178,11 +164,8 @@ std::string jsonString(const std::string& text, const std::string& key, const st
     while (i < text.size() && std::isspace(static_cast<unsigned char>(text[i]))) i++;
     if (i >= text.size() || text[i] != '"') return fallback;
     std::string out;
-    for (i++; i < text.size() && text[i] != '"'; i++) {
-        if (text[i] == '\\' && i + 1 < text.size()) i++;
-        out += text[i];
-    }
-    return i < text.size() ? out : fallback;
+    size_t end = 0;
+    return jsonmini::readString(text, i, out, end) ? out : fallback;
 }
 constexpr const char* kCollageDefaultTree = R"({"t":"leaf","id":1,"img":""})";
 
@@ -1723,10 +1706,10 @@ void sysSend(const std::string& key, const std::string& value) {
     g.val[key] = value;
     auto v = [&](const char* k, const char* def) { const auto it = g.val.find(std::string("sys:") + k); return it != g.val.end() && !it->second.empty() ? it->second : std::string(def); };
     std::string cmd;
-    if (key == "sys:cursor" || key == "sys:cursorSize") cmd = sysCmd("system_appearance.py", "--set cursor " + shq(v("cursor", "Adwaita")) + " " + v("cursorSize", "24"));
+    if (key == "sys:cursor" || key == "sys:cursorSize") cmd = sysCmd("system_appearance.py", "--set cursor " + shq(v("cursor", "Adwaita")) + " " + shq(v("cursorSize", "24")));
     else if (key == "sys:icons") cmd = sysCmd("system_appearance.py", "--set icons " + shq(v("icons", "Adwaita")));
-    else if (key == "sys:font" || key == "sys:fontSize") cmd = sysCmd("system_appearance.py", "--set font ui " + shq(v("font", "Sans")) + " " + v("fontSize", "11"));
-    else if (key == "sys:mono" || key == "sys:monoSize") cmd = sysCmd("system_appearance.py", "--set font mono " + shq(v("mono", "Monospace")) + " " + v("monoSize", "11"));
+    else if (key == "sys:font" || key == "sys:fontSize") cmd = sysCmd("system_appearance.py", "--set font ui " + shq(v("font", "Sans")) + " " + shq(v("fontSize", "11")));
+    else if (key == "sys:mono" || key == "sys:monoSize") cmd = sysCmd("system_appearance.py", "--set font mono " + shq(v("mono", "Monospace")) + " " + shq(v("monoSize", "11")));
     else if (key.compare(0, 8, "sys:app:") == 0) cmd = sysCmd("system_session.py", "--apps-set " + key.substr(8) + " " + shq(value));
     else if (key == "sys:sink" || key == "sys:source") cmd = sysCmd("system_session.py", "--audio-set " + shq(value));
     else if (key == "sys:micMute") cmd = sysCmd("system_session.py", "--mic-mute " + std::string(value == "1" ? "1" : "0"));
@@ -2426,7 +2409,7 @@ pid_t spawn(const std::vector<std::string>& args) {
 
 void loadWebapps() {
     std::vector<WebappItem> items;
-    if (FILE* f = popen(("bash '" + scriptPath("webapp.sh") + "' list 2>/dev/null").c_str(), "r")) {
+    if (FILE* f = popen(("bash " + shq(scriptPath("webapp.sh")) + " list 2>/dev/null").c_str(), "r")) {
         std::string out;
         char buf[4096];
         size_t n;
@@ -5657,7 +5640,7 @@ void click() {
             g_armed.clear();
             ipc("set borderColor 0");
             g.val["borderColor"] = "0";
-            std::system(("python3 '" + scriptPath("hyprconf.py") + "' --restore >/dev/null 2>&1").c_str());
+            std::system(("python3 " + shq(scriptPath("hyprconf.py")) + " --restore >/dev/null 2>&1").c_str());
             g_hyprLoaded = false;
             loadHypr();
         }
